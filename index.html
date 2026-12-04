@@ -82,6 +82,16 @@ input,select,button{touch-action:manipulation}
  .form{grid-template-columns:1fr}.span2{grid-column:auto}
  h2{font-size:17px}
 }
+
+.exp.open{grid-column:1/-1}
+.xb{display:block;width:100%;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.xb .num{display:block;font-size:24px;font-weight:700}
+.chev{display:inline-block;transition:transform .15s}.open .chev{transform:rotate(180deg)}
+.lst{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.li small{color:var(--mute)}
+@media (max-width:640px){.xb .num{font-size:20px}}
 </style></head><body>
 <header><div class="wrap"><div class="bar"><h1>Store Ledger</h1><div class="status"><span id="status"></span><button class="g" data-act="refresh">Refresh</button></div></div>
 <nav id="nav"></nav></div></header>
@@ -127,11 +137,12 @@ const pc=n=>'<span class="'+(n>=0?'good':'bad')+'">'+money(n)+'</span>';
 const byNew=(a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id);
 
 /* ---- views ---- */
+let openPot=false;
 function home(){
 const st=stock(),cost=st.reduce((a,i)=>a+i.left*i.cost,0),pot=st.reduce((a,i)=>a+i.left*i.price,0),units=st.reduce((a,i)=>a+i.left,0);
 const t=sumSales(todayS()),w=sumSales(weekStart()),m=sumSales(monthStart());const recent=S.sales.slice().sort(byNew).slice(0,6);
 return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} items in ${st.length} lots</small></div>
-<div class="kpi"><small>In store, at selling prices</small><div class="num">${money(pot)}</div><small>Expected profit ${money(pot-cost)}</small></div>
+<div class="kpi exp${openPot?' open':''}"><button class="xb" data-act="pot" aria-expanded="${openPot}"><small>In store, at selling prices <span class="chev">&#9662;</span></small><span class="num">${money(pot)}</span><small>Expected profit ${money(pot-cost)}. ${openPot?'Tap to hide items':'Tap to see items'}</small></button>${openPot?(st.length?'<div class="lst">'+st.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="li"><span>${esc(i.name)}<small>${i.left} &times; ${money(i.price)}${i.category?', '+esc(i.category):''}</small></span><b>${money(i.left*i.price)}</b></div>`).join('')+'</div>':'<div class="lst mute">Nothing in store.</div>'):''}</div>
 <div class="kpi"><small>Sold today</small><div class="num">${money(t.rev)}</div><small>Profit ${money(t.profit)}</small></div>
 <div class="kpi"><small>Sold this week</small><div class="num">${money(w.rev)}</div><small>Profit ${money(w.profit)}</small></div>
 <div class="kpi"><small>Sold this month</small><div class="num">${money(m.rev)}</div><small>Profit ${money(m.profit)}</small></div></div>
@@ -209,6 +220,7 @@ $('#app').innerHTML={home,stock:stockView,buy:buyView,recv:recvView,sales:salesV
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
 if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
+else if(a==='pot'){openPot=!openPot;render()}
 else if(a==='per'){period=b.dataset.p;render()}
 else if(a==='refresh')refresh();
 else if(a==='sell'){selling=selling===id?null:id;render()}
