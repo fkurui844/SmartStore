@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Store Ledger</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F5F4;--sf:#fff;--ink:#10201E;--mute:#5B6E6B;--line:#D6DEDC;--ac:#1F5F8B;--acink:#fff;--tag:#F2C230;--taginkc:#2A2200;--good:#17744A;--bad:#B3321F;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0D1615;--sf:#152221;--ink:#E7EFED;--mute:#93A8A4;--line:#273936;--ac:#6DB3E0;--acink:#08202F;--good:#4CC38A;--bad:#F08A78;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2,.num{font-family:"Bricolage Grotesque","Public Sans",system-ui,sans-serif}
+header{background:var(--sf);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 0}
+h1{font-size:20px;margin:0}
+nav{display:flex;gap:4px;overflow-x:auto;padding-top:8px}
+nav button{border:0;background:none;color:var(--mute);font:inherit;font-weight:500;padding:10px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button[aria-current=true]{color:var(--ink);border-color:var(--tag)}
+main{padding:20px 16px 60px}
+h2{font-size:18px;margin:24px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:14px}
+.kpi small{color:var(--mute);display:block}.kpi .num{font-size:24px;font-weight:700}
+.tag{background:var(--tag);color:var(--taginkc);border-radius:4px 18px 18px 4px;padding:16px 16px 16px 34px;position:relative;border:0}
+.tag::before{content:"";position:absolute;left:12px;top:50%;width:11px;height:11px;margin-top:-5px;border-radius:50%;background:var(--bg)}
+.tag small{color:var(--taginkc);opacity:.75}.tag .num{font-size:30px}
+.box{background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:14px}
+.scroll{overflow-x:auto;background:var(--sf);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:620px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px}tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+button.b{font:inherit;font-weight:600;border:0;border-radius:6px;padding:10px 14px;background:var(--ac);color:var(--acink);cursor:pointer}
+button.g{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--sf);color:var(--ink);font:inherit;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ac);color:var(--acink)}
+.good{color:var(--good)}.bad{color:var(--bad)}.mute{color:var(--mute)}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;padding:10px 4px 0}
+.bars div{flex:1;background:var(--ac);border-radius:3px 3px 0 0;min-height:2px}
+.sellrow td{background:var(--bg)}.sellrow .form{min-width:560px}
+.status{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
+.setup{max-width:520px;margin:40px auto}
+code{background:var(--bg);padding:2px 5px;border-radius:4px}
+</style></head><body>
+<header><div class="wrap"><div class="bar"><h1>Store Ledger</h1><div class="status"><span id="status"></span><button class="g" data-act="refresh">Refresh</button></div></div>
+<nav id="nav"></nav></div></header>
+<main class="wrap" id="app"></main>
+<script>
+/* ===== SETUP: paste your Google Apps Script Web App URL between the quotes ===== */
+const SCRIPT_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+/* ================================================================================ */
+
+let S={items:[],sales:[]},tab='home',selling=null,period='day',confirmDel=null,busy=false,loaded=false,msg='';
+let PASS='';try{PASS=localStorage.getItem('sl.pass')||''}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'KES '+Math.round(n).toLocaleString('en-KE');
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const todayS=()=>ymd(new Date());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---- server calls ---- */
+function norm(j){S.items=j.items.map(i=>({...i,id:String(i.id),date:String(i.date),qty:+i.qty,left:+i.left,cost:+i.cost,price:+i.price}));
+S.sales=j.sales.map(x=>({...x,id:String(x.id),itemId:String(x.itemId),date:String(x.date),qty:+x.qty,price:+x.price,cost:+x.cost}));loaded=true}
+async function call(body){
+const r=body?await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({...body,p:PASS})}):await fetch(SCRIPT_URL+'?p='+encodeURIComponent(PASS));
+const j=await r.json();if(j.error){if(/passcode/i.test(j.error)){PASS='';try{localStorage.removeItem('sl.pass')}catch(e){}}throw new Error(j.error)}norm(j)}
+async function run(body){if(busy)return false;busy=true;msg='Saving…';render();
+try{await call(body);msg='';busy=false;render();return true}catch(e){msg='Could not save: '+e.message;busy=false;render();return false}}
+async function refresh(){if(busy)return;busy=true;msg='Loading…';render();
+try{await call();msg=''}catch(e){msg=e.message}busy=false;render()}
+
+/* ---- reporting ---- */
+function keyOf(s,p){if(p==='month')return s.slice(0,7);if(p==='week'){const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}return s}
+function label(k,p){if(p==='month'){const[y,m]=k.split('-');return new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})}
+const d=parse(k);return p==='week'?'Week of '+d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}):d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}
+function agg(p){const m={};const get=k=>m[k]||(m[k]={rev:0,cogs:0,units:0,spent:0});
+S.sales.forEach(x=>{const o=get(keyOf(x.date,p));o.rev+=x.qty*x.price;o.cogs+=x.qty*x.cost;o.units+=x.qty});
+S.items.forEach(x=>{get(keyOf(x.date,p)).spent+=x.qty*x.cost});
+return Object.keys(m).sort().reverse().map(k=>({k,...m[k],profit:m[k].rev-m[k].cogs}))}
+const stock=()=>S.items.filter(i=>i.left>0);
+const sumSales=from=>{const r=S.sales.filter(x=>x.date>=from);return{rev:r.reduce((a,x)=>a+x.qty*x.price,0),profit:r.reduce((a,x)=>a+x.qty*(x.price-x.cost),0)}};
+const monthStart=()=>todayS().slice(0,8)+'01',weekStart=()=>keyOf(todayS(),'week');
+const pc=n=>'<span class="'+(n>=0?'good':'bad')+'">'+money(n)+'</span>';
+const byNew=(a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id);
+
+/* ---- views ---- */
+function home(){
+const st=stock(),cost=st.reduce((a,i)=>a+i.left*i.cost,0),pot=st.reduce((a,i)=>a+i.left*i.price,0),units=st.reduce((a,i)=>a+i.left,0);
+const t=sumSales(todayS()),w=sumSales(weekStart()),m=sumSales(monthStart());const recent=S.sales.slice().sort(byNew).slice(0,6);
+return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} items in ${st.length} lots</small></div>
+<div class="kpi"><small>In store, at selling prices</small><div class="num">${money(pot)}</div><small>Expected profit ${money(pot-cost)}</small></div>
+<div class="kpi"><small>Sold today</small><div class="num">${money(t.rev)}</div><small>Profit ${money(t.profit)}</small></div>
+<div class="kpi"><small>Sold this week</small><div class="num">${money(w.rev)}</div><small>Profit ${money(w.profit)}</small></div>
+<div class="kpi"><small>Sold this month</small><div class="num">${money(m.rev)}</div><small>Profit ${money(m.profit)}</small></div></div>
+<h2>Latest sales</h2>`+(recent.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th class="r">Qty</th><th class="r">Total</th><th class="r">Profit</th></tr>${recent.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${money(x.qty*x.price)}</td><td class="r">${pc(x.qty*(x.price-x.cost))}</td></tr>`).join('')}</table></div>`:
+'<div class="box empty">No sales yet. Record a purchase on the Buy tab, then sell it from the Stock tab.</div>')}
+
+function stockView(){const st=stock().sort((a,b)=>a.name.localeCompare(b.name));
+if(!st.length)return '<div class="box empty">Nothing in store. Add what you bought on the Buy tab.</div>';
+return `<h2 style="margin-top:0">Current stock</h2><div class="scroll"><table><tr><th>Item</th><th>Category</th><th class="r">Left</th><th class="r">Cost each</th><th class="r">Price each</th><th class="r">Value at cost</th><th class="r">Value at price</th><th></th></tr>
+${st.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.category||'-')}</td><td class="r">${i.left}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.price)}</td><td class="r">${money(i.left*i.cost)}</td><td class="r">${money(i.left*i.price)}</td><td class="r"><button class="g" data-act="sell" data-id="${esc(i.id)}">${selling===i.id?'Close':'Sell'}</button></td></tr>
+${selling===i.id?`<tr class="sellrow"><td colspan="8"><div class="form"><div><label>Quantity (max ${i.left})</label><input id="sq" type="number" min="1" max="${i.left}" value="1"></div><div><label>Selling price each (KES)</label><input id="sp" type="number" min="0" value="${i.price}"></div><div><label>Date</label><input id="sd" type="date" value="${todayS()}"></div><button class="b" data-act="dosell" data-id="${esc(i.id)}" ${busy?'disabled':''}>Record sale</button></div></td></tr>`:''}`).join('')}</table></div>`}
+
+function buyView(){const cats=[...new Set(['Beds','Tables','Shelves','Bicycles','Carpets','Radios',...S.items.map(i=>i.category).filter(Boolean)])];
+return `<h2 style="margin-top:0">Record a purchase</h2><div class="box"><div class="form">
+<div><label>Item</label><input id="bn" placeholder="e.g. 5x6 wooden bed"></div>
+<div><label>Category</label><input id="bc" list="cats" placeholder="Pick or type a category"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+<div><label>Quantity</label><input id="bq" type="number" min="1" value="1"></div>
+<div><label>Cost each (KES)</label><input id="bk" type="number" min="0"></div>
+<div><label>Planned selling price each</label><input id="bp" type="number" min="0"></div>
+<div><label>Bought from (optional)</label><input id="bf"></div>
+<div><label>Date</label><input id="bd" type="date" value="${todayS()}"></div>
+<button class="b" data-act="buy" ${busy?'disabled':''}>Add to stock</button></div><p class="bad" id="bmsg" style="margin:8px 0 0"></p></div>
+<h2>Purchase history</h2>`+(S.items.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th>From</th><th class="r">Qty</th><th class="r">Cost each</th><th class="r">Total paid</th><th class="r">Left</th><th></th></tr>
+${S.items.slice().sort(byNew).map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.name)}</td><td>${esc(i.from||'-')}</td><td class="r">${i.qty}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.qty*i.cost)}</td><td class="r">${i.left}</td><td class="r"><button class="g" data-act="del" data-id="${esc(i.id)}">${confirmDel===i.id?'Remove? Tap again':'Remove'}</button></td></tr>`).join('')}</table></div>`:'<div class="box empty">No purchases recorded yet.</div>')}
+
+function salesView(){const all=S.sales.slice().sort(byNew);
+return `<h2 style="margin-top:0">All sales</h2>`+(all.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th class="r">Qty</th><th class="r">Price each</th><th class="r">Total</th><th class="r">Profit</th></tr>
+${all.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${money(x.price)}</td><td class="r">${money(x.qty*x.price)}</td><td class="r">${pc(x.qty*(x.price-x.cost))}</td></tr>`).join('')}</table></div>`:'<div class="box empty">No sales yet. Sell an item from the Stock tab.</div>')}
+
+function reportView(){const rows=agg(period).slice(0,period==='day'?31:period==='week'?20:24);
+const seg=['day','week','month'].map(p=>`<button data-act="per" data-p="${p}" aria-pressed="${period===p}">${{day:'Daily',week:'Weekly',month:'Monthly'}[p]}</button>`).join('');
+const max=Math.max(1,...rows.map(r=>r.rev)),chart=rows.slice(0,14).reverse();
+return `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Sales report</h2><div class="seg">${seg}</div></div>`+(rows.length?
+`<div class="box" style="margin-top:12px"><small class="mute">Sales per period (most recent ${chart.length})</small><div class="bars">${chart.map(r=>`<div title="${esc(label(r.k,period))}: ${money(r.rev)}" style="height:${Math.round(r.rev/max*100)}%"></div>`).join('')}</div></div>
+<div class="scroll" style="margin-top:12px"><table><tr><th>Period</th><th class="r">Items sold</th><th class="r">Sales</th><th class="r">Cost of items sold</th><th class="r">Profit</th><th class="r">Spent buying</th></tr>
+${rows.map(r=>`<tr><td>${esc(label(r.k,period))}</td><td class="r">${r.units}</td><td class="r">${money(r.rev)}</td><td class="r">${money(r.cogs)}</td><td class="r">${pc(r.profit)}</td><td class="r">${money(r.spent)}</td></tr>`).join('')}</table></div>`:'<div class="box empty" style="margin-top:12px">Nothing to report yet.</div>')}
+
+const tabs=[['home','Overview'],['stock','Stock'],['buy','Buy'],['sales','Sales'],['report','Reports']];
+function render(){
+$('#status').textContent=msg;$('#nav').innerHTML=SCRIPT_URL.startsWith('http')&&PASS?tabs.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-current="${tab===k}">${n}</button>`).join(''):'';
+if(!SCRIPT_URL.startsWith('http')){$('#app').innerHTML='<div class="box setup"><h2 style="margin-top:0">One setup step left</h2><p>Open <code>index.html</code>, find <code>SCRIPT_URL</code> near the top of the script and paste your Google Apps Script web app URL there.</p></div>';return}
+if(!PASS){$('#app').innerHTML=`<div class="box setup"><h2 style="margin-top:0">Enter your passcode</h2><p class="mute">The same passcode you set in the Apps Script.</p><div class="form"><div><label>Passcode</label><input id="pw" type="password" autocomplete="current-password"></div><button class="b" data-act="login">Open ledger</button></div><p class="bad">${esc(msg.startsWith('Wrong')?msg:'')}</p></div>`;return}
+if(!loaded){$('#app').innerHTML='<div class="box empty">'+(busy?'Loading from your Google Sheet…':'Could not load data. '+esc(msg)+'<br><br><button class="g" data-act="refresh">Try again</button>')+'</div>';return}
+$('#app').innerHTML={home,stock:stockView,buy:buyView,sales:salesView,report:reportView}[tab]()}
+
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
+else if(a==='per'){period=b.dataset.p;render()}
+else if(a==='refresh')refresh();
+else if(a==='login'){const v=$('#pw').value;if(!v)return;PASS=v;try{localStorage.setItem('sl.pass',v)}catch(e){}refresh()}
+else if(a==='sell'){selling=selling===id?null:id;render()}
+else if(a==='buy'){const v=i=>$('#'+i).value.trim(),name=v('bn'),qty=+v('bq'),cost=+v('bk');
+if(!name||qty<1||v('bk')===''||!(cost>=0)){$('#bmsg').textContent='Enter the item name, quantity and cost each.';return}
+const item={id:uid(),name,cat:v('bc'),qty,cost,price:+v('bp')||cost,from:v('bf'),date:v('bd')||todayS()};
+await run({a:'add',item})}
+else if(a==='dosell'){const i=S.items.find(x=>x.id===id),q=+$('#sq').value,p=+$('#sp').value;
+if(!i||!(q>=1)||q>i.left||!(p>=0))return;
+if(await run({a:'sell',itemId:id,qty:q,price:p,date:$('#sd').value||todayS(),saleId:uid()})){selling=null;render()}}
+else if(a==='del'){if(confirmDel!==id){confirmDel=id;render();return}confirmDel=null;await run({a:'del',id})}});
+render();if(SCRIPT_URL.startsWith('http')&&PASS)refresh();
+</script></body></html>
