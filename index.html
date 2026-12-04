@@ -180,14 +180,12 @@ return `<div class="kpi exp sal${sOpen?' open':''}"><button class="xb" data-act=
 let openPot=false;
 function home(){
 const st=stock(),cost=st.reduce((a,i)=>a+i.left*i.cost,0),pot=st.reduce((a,i)=>a+i.left*i.price,0),units=st.reduce((a,i)=>a+i.left,0);
-const recent=S.sales.slice().sort(byNew).slice(0,6);
+
 return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} item${units===1?'':'s'} in ${st.length} lot${st.length===1?'':'s'}</small></div>
 <div class="kpi exp pot${openPot?' open':''}"><button class="xb" data-act="pot" aria-expanded="${openPot}"><small>In store, at selling prices <span class="chev">&#9662;</span></small><span class="num">${money(pot)}</span><small>Expected profit ${money(pot-cost)}. ${openPot?'Tap to hide items':'Tap to see items'}</small></button>${openPot?(st.length?'<div class="lst">'+st.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="li"><span>${esc(i.name)}<small>${i.left} &times; ${money(i.price)}${i.category?', '+esc(i.category):''}</small></span><b>${money(i.left*i.price)}</b></div>`).join('')+'</div>':'<div class="lst mute">Nothing in store.</div>'):''}</div>
 ${recvCard()}
 ${salesCard()}
-${profitCard()}</div>
-<h2>Latest sales</h2>`+(recent.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th class="r">Qty</th><th class="r">Total</th><th class="r">Profit</th></tr>${recent.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${money(x.qty*x.price)}</td><td class="r">${pc(x.qty*(x.price-x.cost))}</td></tr>`).join('')}</table></div>`:
-'<div class="box empty">No sales yet. Record stock on the Received tab, then sell it from the Sales tab.</div>')}
+${profitCard()}</div>`}
 
 function stockView(){const st=stock().sort((a,b)=>a.name.localeCompare(b.name));
 if(!st.length)return '<div class="box empty">Nothing in store. Add received stock on the Received tab.</div>';
