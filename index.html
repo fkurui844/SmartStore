@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5F8B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Store Ledger">
 <title>Store Ledger</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -48,13 +52,43 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-off
 .status{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
 .setup{max-width:520px;margin:40px auto}
 code{background:var(--bg);padding:2px 5px;border-radius:4px}
+
+.span2{grid-column:span 2}
+body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+header{padding-top:env(safe-area-inset-top,0px)}
+input,select,button{touch-action:manipulation}
+@media (max-width:640px){
+ .wrap{padding:0 12px}
+ main{padding:14px 12px calc(96px + env(safe-area-inset-bottom,0px))}
+ input,select{font-size:16px;min-height:46px}
+ button.b,button.g,.seg button{min-height:44px}
+ button.b{width:100%}
+ .grid{grid-template-columns:1fr 1fr;gap:10px}
+ .kpi .num{font-size:20px}.tag .num{font-size:24px}
+ .tag{grid-column:1/-1}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--sf);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom,0px);gap:0;overflow:hidden}
+ nav button{flex:1;min-width:0;padding:12px 2px;font-size:12px;border-bottom:0;border-top:3px solid transparent;text-align:center}
+ nav button[aria-current=true]{border-top-color:var(--tag)}
+ .scroll{border:0;background:none;overflow:visible}
+ table,tbody{display:block;min-width:0;width:100%}
+ tr{display:block;background:var(--sf);border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:6px 12px}
+ tr.hd{display:none}
+ td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 0;white-space:normal;text-align:right}
+ td::before{content:attr(data-label);color:var(--mute);font-size:13px;text-align:left;flex:none}
+ td:first-child{font-weight:600}
+ td[colspan]{display:block;padding:0}td[colspan]::before{content:none}
+ td[data-label=""]{justify-content:flex-end}td[data-label=""]::before{content:none}
+ .sellrow{background:var(--bg)}.sellrow .form{min-width:0}
+ .form{grid-template-columns:1fr}.span2{grid-column:auto}
+ h2{font-size:17px}
+}
 </style></head><body>
 <header><div class="wrap"><div class="bar"><h1>Store Ledger</h1><div class="status"><span id="status"></span><button class="g" data-act="refresh">Refresh</button></div></div>
 <nav id="nav"></nav></div></header>
 <main class="wrap" id="app"></main>
 <script>
 /* ===== SETUP: paste your Google Apps Script Web App URL between the quotes ===== */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxi6f3cYneI1j-bhozytslF4pgIvo463jI3dTvQsTG84Y_mwKI5cSnqA8csEFnmqjFQ/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxqfhulzjy1hovcHWRzQV9Ynh6Ddu9MzdD7x43DcDhxkc-NBRBNqAly_pg-V5UfLVjp/exec';
 /* ================================================================================ */
 
 let S={items:[],sales:[]},tab='home',selling=null,period='day',confirmDel=null,busy=false,loaded=false,msg='';
@@ -128,7 +162,7 @@ function saleForm(){const st=stock().sort((a,b)=>a.name.localeCompare(b.name));
 if(!st.length)return '<div class="box empty">No stock to sell. Record what you bought on the Buy tab first.</div>';
 const sel=st.find(i=>i.id===saleSel)||st[0];
 return `<div class="box"><div class="form">
-<div style="grid-column:span 2"><label>Item sold</label><select id="ss">${st.map(i=>`<option value="${esc(i.id)}" ${i.id===sel.id?'selected':''}>${esc(i.name)} (${i.left} left, ${esc(i.date)})</option>`).join('')}</select></div>
+<div class="span2"><label>Item sold</label><select id="ss">${st.map(i=>`<option value="${esc(i.id)}" ${i.id===sel.id?'selected':''}>${esc(i.name)} (${i.left} left, ${esc(i.date)})</option>`).join('')}</select></div>
 <div><label>Quantity (max ${sel.left})</label><input id="sq2" type="number" min="1" max="${sel.left}" value="1"></div>
 <div><label>Selling price each (KES)</label><input id="sp2" type="number" min="0" value="${sel.price}"></div>
 <div><label>Date sold</label><input id="sd2" type="date" value="${todayS()}"></div>
@@ -162,12 +196,16 @@ return `<h2>${esc(nice(k))} <span class="mute" style="font-weight:400;font-size:
 ${r.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.category||'-')}</td><td>${esc(i.from||'-')}</td><td class="r">${i.qty}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.qty*i.cost)}</td><td class="r">${money(i.qty*i.price)}</td></tr>`).join('')}</table></div>`}).join(''):
 '<div class="box empty" style="margin-top:12px">Nothing received in this period. Record stock on the Buy tab.</div>')}
 
+function decorate(){document.querySelectorAll('#app table').forEach(t=>{
+const rows=[...t.querySelectorAll('tr')],head=rows[0]?[...rows[0].children].map(c=>c.textContent.trim()):[];
+rows.forEach(r=>{if(r.querySelector('th')){r.classList.add('hd');return}
+const c=[...r.children];if(c.length===head.length)c.forEach((td,i)=>td.dataset.label=head[i])})})}
 const tabs=[['home','Overview'],['stock','Stock'],['buy','Buy'],['recv','Received'],['sales','Sales'],['report','Reports']];
 function render(){
 $('#status').textContent=msg;$('#nav').innerHTML=SCRIPT_URL.startsWith('http')?tabs.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-current="${tab===k}">${n}</button>`).join(''):'';
 if(!SCRIPT_URL.startsWith('http')){$('#app').innerHTML='<div class="box setup"><h2 style="margin-top:0">One setup step left</h2><p>Open <code>index.html</code>, find <code>SCRIPT_URL</code> near the top of the script and paste your Google Apps Script web app URL there.</p></div>';return}
 if(!loaded){$('#app').innerHTML='<div class="box empty">'+(busy?'Loading from your Google Sheet…':'Could not load data. '+esc(msg)+'<br><br><button class="g" data-act="refresh">Try again</button>')+'</div>';return}
-$('#app').innerHTML={home,stock:stockView,buy:buyView,recv:recvView,sales:salesView,report:reportView}[tab]()}
+$('#app').innerHTML={home,stock:stockView,buy:buyView,recv:recvView,sales:salesView,report:reportView}[tab]();decorate()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
 if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
