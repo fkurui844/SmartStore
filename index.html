@@ -25,9 +25,9 @@ h2{font-size:18px;margin:24px 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .kpi{background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:14px}
 .kpi small{color:var(--mute);display:block}.kpi .num{font-size:24px;font-weight:700}
-.tag{background:var(--tag);color:var(--taginkc);border-radius:4px 18px 18px 4px;padding:16px 16px 16px 34px;position:relative;border:0}
+.tag{background:var(--tag);color:var(--taginkc);border-radius:4px 18px 18px 4px;padding:14px 14px 14px 32px;position:relative;border:0}
 .tag::before{content:"";position:absolute;left:12px;top:50%;width:11px;height:11px;margin-top:-5px;border-radius:50%;background:var(--bg)}
-.tag small{color:var(--taginkc);opacity:.75}.tag .num{font-size:30px}
+.tag small{color:var(--taginkc);opacity:.75}
 .box{background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:14px}
 .scroll{overflow-x:auto;background:var(--sf);border:1px solid var(--line);border-radius:8px}
 table{border-collapse:collapse;width:100%;min-width:620px}
@@ -64,8 +64,7 @@ input,select,button{touch-action:manipulation}
  button.b,button.g,.seg button{min-height:44px}
  button.b{width:100%}
  .grid{grid-template-columns:1fr 1fr;gap:10px}
- .kpi .num{font-size:20px}.tag .num{font-size:24px}
- .tag{grid-column:1/-1}
+ .kpi .num{font-size:20px}
  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--sf);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom,0px);gap:0;overflow:hidden}
  nav button{flex:1;min-width:0;padding:12px 2px;font-size:12px;border-bottom:0;border-top:3px solid transparent;text-align:center}
  nav button[aria-current=true]{border-top-color:var(--tag)}
@@ -165,7 +164,7 @@ let openPot=false;
 function home(){
 const st=stock(),cost=st.reduce((a,i)=>a+i.left*i.cost,0),pot=st.reduce((a,i)=>a+i.left*i.price,0),units=st.reduce((a,i)=>a+i.left,0);
 const recent=S.sales.slice().sort(byNew).slice(0,6);
-return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} items in ${st.length} lots</small></div>
+return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} item${units===1?'':'s'} in ${st.length} lot${st.length===1?'':'s'}</small></div>
 <div class="kpi exp pot${openPot?' open':''}"><button class="xb" data-act="pot" aria-expanded="${openPot}"><small>In store, at selling prices <span class="chev">&#9662;</span></small><span class="num">${money(pot)}</span><small>Expected profit ${money(pot-cost)}. ${openPot?'Tap to hide items':'Tap to see items'}</small></button>${openPot?(st.length?'<div class="lst">'+st.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="li"><span>${esc(i.name)}<small>${i.left} &times; ${money(i.price)}${i.category?', '+esc(i.category):''}</small></span><b>${money(i.left*i.price)}</b></div>`).join('')+'</div>':'<div class="lst mute">Nothing in store.</div>'):''}</div>
 ${recvCard()}
 ${salesCard()}</div>
@@ -227,8 +226,8 @@ const c=[...r.children];if(c.length===head.length)c.forEach((td,i)=>td.dataset.l
 const tabs=[['home','Dashboard'],['stock','Stock'],['recv','Received'],['sales','Sales']];
 function render(){
 $('#status').textContent=msg;$('#nav').innerHTML=SCRIPT_URL.startsWith('http')?tabs.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-current="${tab===k}">${n}</button>`).join(''):'';
-if(!SCRIPT_URL.startsWith('http')){$('#app').innerHTML='<div class="box setup"><h2 style="margin-top:0">One setup step left</h2><p>Open <code>index.html</code>, find <code>SCRIPT_URL</code> near the top of the script and paste your Google Apps Script web app URL there.</p></div>';return}
-if(!loaded){$('#app').innerHTML='<div class="box empty">'+(busy?'Loading from your Google Sheet…':'Could not load data. '+esc(msg)+'<br><br><button class="g" data-act="refresh">Try again</button>')+'</div>';return}
+if(!SCRIPT_URL.startsWith('http')){$('#app').innerHTML='<div class="box setup"><h2 style="margin-top:0">Not available</h2><p>This app is not set up yet. Please contact the administrator.</p></div>';return}
+if(!loaded){$('#app').innerHTML='<div class="box empty">'+(busy?'Loading…':'Could not load data. '+esc(msg)+'<br><br><button class="g" data-act="refresh">Try again</button>')+'</div>';return}
 $('#app').innerHTML={home,stock:stockView,recv:recvView,sales:salesView}[tab]();decorate()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
