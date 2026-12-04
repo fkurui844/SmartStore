@@ -54,11 +54,10 @@ code{background:var(--bg);padding:2px 5px;border-radius:4px}
 <main class="wrap" id="app"></main>
 <script>
 /* ===== SETUP: paste your Google Apps Script Web App URL between the quotes ===== */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxqfhulzjy1hovcHWRzQV9Ynh6Ddu9MzdD7x43DcDhxkc-NBRBNqAly_pg-V5UfLVjp/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzBPjSXuSSlvoYKpiKfchcOjxkSFUWM0V_f3L4j0Z8BKs0zTswwDVt7GvqKv1xCL5vQ/exec';
 /* ================================================================================ */
 
 let S={items:[],sales:[]},tab='home',selling=null,period='day',confirmDel=null,busy=false,loaded=false,msg='';
-let PASS='';try{PASS=localStorage.getItem('sl.pass')||''}catch(e){}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'KES '+Math.round(n).toLocaleString('en-KE');
@@ -72,8 +71,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function norm(j){S.items=j.items.map(i=>({...i,id:String(i.id),date:String(i.date),qty:+i.qty,left:+i.left,cost:+i.cost,price:+i.price}));
 S.sales=j.sales.map(x=>({...x,id:String(x.id),itemId:String(x.itemId),date:String(x.date),qty:+x.qty,price:+x.price,cost:+x.cost}));loaded=true}
 async function call(body){
-const r=body?await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({...body,p:PASS})}):await fetch(SCRIPT_URL+'?p='+encodeURIComponent(PASS));
-const j=await r.json();if(j.error){if(/passcode/i.test(j.error)){PASS='';try{localStorage.removeItem('sl.pass')}catch(e){}}throw new Error(j.error)}norm(j)}
+const r=body?await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify(body)}):await fetch(SCRIPT_URL);
+const j=await r.json();if(j.error)throw new Error(j.error);norm(j)}
 async function run(body){if(busy)return false;busy=true;msg='Saving…';render();
 try{await call(body);msg='';busy=false;render();return true}catch(e){msg='Could not save: '+e.message;busy=false;render();return false}}
 async function refresh(){if(busy)return;busy=true;msg='Loading…';render();
@@ -138,9 +137,8 @@ ${rows.map(r=>`<tr><td>${esc(label(r.k,period))}</td><td class="r">${r.units}</t
 
 const tabs=[['home','Overview'],['stock','Stock'],['buy','Buy'],['sales','Sales'],['report','Reports']];
 function render(){
-$('#status').textContent=msg;$('#nav').innerHTML=SCRIPT_URL.startsWith('http')&&PASS?tabs.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-current="${tab===k}">${n}</button>`).join(''):'';
+$('#status').textContent=msg;$('#nav').innerHTML=SCRIPT_URL.startsWith('http')?tabs.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-current="${tab===k}">${n}</button>`).join(''):'';
 if(!SCRIPT_URL.startsWith('http')){$('#app').innerHTML='<div class="box setup"><h2 style="margin-top:0">One setup step left</h2><p>Open <code>index.html</code>, find <code>SCRIPT_URL</code> near the top of the script and paste your Google Apps Script web app URL there.</p></div>';return}
-if(!PASS){$('#app').innerHTML=`<div class="box setup"><h2 style="margin-top:0">Enter your passcode</h2><p class="mute">The same passcode you set in the Apps Script.</p><div class="form"><div><label>Passcode</label><input id="pw" type="password" autocomplete="current-password"></div><button class="b" data-act="login">Open ledger</button></div><p class="bad">${esc(msg.startsWith('Wrong')?msg:'')}</p></div>`;return}
 if(!loaded){$('#app').innerHTML='<div class="box empty">'+(busy?'Loading from your Google Sheet…':'Could not load data. '+esc(msg)+'<br><br><button class="g" data-act="refresh">Try again</button>')+'</div>';return}
 $('#app').innerHTML={home,stock:stockView,buy:buyView,sales:salesView,report:reportView}[tab]()}
 
@@ -148,7 +146,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
 if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
 else if(a==='per'){period=b.dataset.p;render()}
 else if(a==='refresh')refresh();
-else if(a==='login'){const v=$('#pw').value;if(!v)return;PASS=v;try{localStorage.setItem('sl.pass',v)}catch(e){}refresh()}
 else if(a==='sell'){selling=selling===id?null:id;render()}
 else if(a==='buy'){const v=i=>$('#'+i).value.trim(),name=v('bn'),qty=+v('bq'),cost=+v('bk');
 if(!name||qty<1||v('bk')===''||!(cost>=0)){$('#bmsg').textContent='Enter the item name, quantity and cost each.';return}
@@ -158,5 +155,5 @@ else if(a==='dosell'){const i=S.items.find(x=>x.id===id),q=+$('#sq').value,p=+$(
 if(!i||!(q>=1)||q>i.left||!(p>=0))return;
 if(await run({a:'sell',itemId:id,qty:q,price:p,date:$('#sd').value||todayS(),saleId:uid()})){selling=null;render()}}
 else if(a==='del'){if(confirmDel!==id){confirmDel=id;render();return}confirmDel=null;await run({a:'del',id})}});
-render();if(SCRIPT_URL.startsWith('http')&&PASS)refresh();
+render();if(SCRIPT_URL.startsWith('http'))refresh();
 </script></body></html>
