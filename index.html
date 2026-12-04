@@ -92,13 +92,14 @@ input,select,button{touch-action:manipulation}
 .li b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .li small{color:var(--mute)}
 @media (max-width:640px){.xb .num{font-size:20px}}
+.seg.w{display:flex;width:100%}.seg.w button{flex:1;padding:8px 4px;font-size:14px}
 </style></head><body>
 <header><div class="wrap"><div class="bar"><h1>Store Ledger</h1><div class="status"><span id="status"></span><button class="g" data-act="refresh">Refresh</button></div></div>
 <nav id="nav"></nav></div></header>
 <main class="wrap" id="app"></main>
 <script>
 /* ===== SETUP: paste your Google Apps Script Web App URL between the quotes ===== */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzMmiqVvhJMUNpb_hld2uaZy-vlIUe83OdmzjygG6d3Dek72GkZhYi7sp_dTexPLeNH/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx1SHa2u_R9w64vzwD6p37-IdMjMaO-IHY86x-EpGFXvGlB8kbDXUQkmYJOIQFRnp4/exec';
 /* ================================================================================ */
 
 let S={items:[],sales:[]},tab='home',selling=null,confirmDel=null,busy=false,loaded=false,msg='';
@@ -126,21 +127,26 @@ try{await call();msg=''}catch(e){msg=e.message}busy=false;render()}
 /* ---- reporting ---- */
 function keyOf(s,p){if(p==='month')return s.slice(0,7);if(p==='week'){const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}return s}
 const stock=()=>S.items.filter(i=>i.left>0);
-const sumSales=from=>{const r=S.sales.filter(x=>x.date>=from);return{rev:r.reduce((a,x)=>a+x.qty*x.price,0),profit:r.reduce((a,x)=>a+x.qty*(x.price-x.cost),0)}};
 const monthStart=()=>todayS().slice(0,8)+'01',weekStart=()=>keyOf(todayS(),'week');
 const pc=n=>'<span class="'+(n>=0?'good':'bad')+'">'+money(n)+'</span>';
 const byNew=(a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id);
 
 /* ---- views ---- */
+let sOpen=false,sF='today',sFrom='',sTo='';
+function salesCard(){const t=todayS(),[a,b]=sF==='today'?[t,t]:sF==='week'?[weekStart(),t]:sF==='month'?[monthStart(),t]:[sFrom||'0000-00-00',sTo||'9999-12-31'];
+const r=S.sales.filter(x=>x.date>=a&&x.date<=b).sort(byNew);
+const rev=r.reduce((s,x)=>s+x.qty*x.price,0),pr=r.reduce((s,x)=>s+x.qty*(x.price-x.cost),0),n=r.reduce((s,x)=>s+x.qty,0);
+const names={today:'today',week:'this week',month:'this month',custom:'selected dates'};
+const seg=[['today','Today'],['week','This week'],['month','This month'],['custom','Custom']].map(([k,l])=>`<button data-act="sf" data-f="${k}" aria-pressed="${sF===k}">${l}</button>`).join('');
+return `<div class="kpi exp${sOpen?' open':''}"><button class="xb" data-act="sl" aria-expanded="${sOpen}"><small>Sales, ${names[sF]} <span class="chev">&#9662;</span></small><span class="num">${money(rev)}</span><small>Profit ${money(pr)}, ${n} item${n===1?'':'s'} sold. ${sOpen?'Tap to close':'Tap to filter'}</small></button>`+
+(sOpen?`<div class="lst"><div class="seg w">${seg}</div>${sF==='custom'?`<div class="form" style="margin-top:10px"><div><label>From date</label><input id="sfrom" type="date" value="${esc(sFrom)}"></div><div><label>To date</label><input id="sto" type="date" value="${esc(sTo)}"></div></div>`:''}<div style="margin-top:10px">${r.length?r.map(x=>`<div class="li"><span>${esc(x.name)}<small>${esc(x.date)}, ${x.qty} &times; ${money(x.price)}</small></span><b>${money(x.qty*x.price)}</b></div>`).join(''):'<div class="li mute">No sales in this period.</div>'}</div></div>`:'')+'</div>'}
 let openPot=false;
 function home(){
 const st=stock(),cost=st.reduce((a,i)=>a+i.left*i.cost,0),pot=st.reduce((a,i)=>a+i.left*i.price,0),units=st.reduce((a,i)=>a+i.left,0);
-const t=sumSales(todayS()),w=sumSales(weekStart()),m=sumSales(monthStart());const recent=S.sales.slice().sort(byNew).slice(0,6);
+const recent=S.sales.slice().sort(byNew).slice(0,6);
 return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} items in ${st.length} lots</small></div>
 <div class="kpi exp${openPot?' open':''}"><button class="xb" data-act="pot" aria-expanded="${openPot}"><small>In store, at selling prices <span class="chev">&#9662;</span></small><span class="num">${money(pot)}</span><small>Expected profit ${money(pot-cost)}. ${openPot?'Tap to hide items':'Tap to see items'}</small></button>${openPot?(st.length?'<div class="lst">'+st.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="li"><span>${esc(i.name)}<small>${i.left} &times; ${money(i.price)}${i.category?', '+esc(i.category):''}</small></span><b>${money(i.left*i.price)}</b></div>`).join('')+'</div>':'<div class="lst mute">Nothing in store.</div>'):''}</div>
-<div class="kpi"><small>Sold today</small><div class="num">${money(t.rev)}</div><small>Profit ${money(t.profit)}</small></div>
-<div class="kpi"><small>Sold this week</small><div class="num">${money(w.rev)}</div><small>Profit ${money(w.profit)}</small></div>
-<div class="kpi"><small>Sold this month</small><div class="num">${money(m.rev)}</div><small>Profit ${money(m.profit)}</small></div></div>
+${salesCard()}</div>
 <h2>Latest sales</h2>`+(recent.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th class="r">Qty</th><th class="r">Total</th><th class="r">Profit</th></tr>${recent.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${money(x.qty*x.price)}</td><td class="r">${pc(x.qty*(x.price-x.cost))}</td></tr>`).join('')}</table></div>`:
 '<div class="box empty">No sales yet. Record stock on the Received tab, then sell it from the Sales tab.</div>')}
 
@@ -206,6 +212,8 @@ $('#app').innerHTML={home,stock:stockView,recv:recvView,sales:salesView}[tab]();
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
 if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
 else if(a==='pot'){openPot=!openPot;render()}
+else if(a==='sl'){sOpen=!sOpen;render()}
+else if(a==='sf'){sF=b.dataset.f;render()}
 else if(a==='refresh')refresh();
 else if(a==='sell'){selling=selling===id?null:id;render()}
 else if(a==='sale'){const i=S.items.find(x=>x.id===$('#ss').value),q=+$('#sq2').value,p=+$('#sp2').value;
@@ -219,6 +227,6 @@ else if(a==='dosell'){const i=S.items.find(x=>x.id===id),q=+$('#sq').value,p=+$(
 if(!i||!(q>=1)||q>i.left||!(p>=0))return;
 if(await run({a:'sell',itemId:id,qty:q,price:p,date:$('#sd').value||todayS(),saleId:uid()})){selling=null;render()}}
 else if(a==='del'){if(confirmDel!==id){confirmDel=id;render();return}confirmDel=null;await run({a:'del',id})}});
-document.addEventListener('change',e=>{if(e.target.id==='rf'){rf=e.target.value;render()}else if(e.target.id==='rt'){rt=e.target.value;render()}else if(e.target.id==='ss'){saleSel=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='rf'){rf=e.target.value;render()}else if(e.target.id==='rt'){rt=e.target.value;render()}else if(e.target.id==='ss'){saleSel=e.target.value;render()}else if(e.target.id==='sfrom'){sFrom=e.target.value;render()}else if(e.target.id==='sto'){sTo=e.target.value;render()}});
 render();if(SCRIPT_URL.startsWith('http'))refresh();
 </script></body></html>
