@@ -109,11 +109,12 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const todayS=()=>ymd(new Date());
+const fd=s=>{s=String(s);return s.includes('T')?ymd(new Date(s)):s};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---- server calls ---- */
-function norm(j){S.items=j.items.map(i=>({...i,id:String(i.id),date:String(i.date),qty:+i.qty,left:+i.left,cost:+i.cost,price:+i.price}));
-S.sales=j.sales.map(x=>({...x,id:String(x.id),itemId:String(x.itemId),date:String(x.date),qty:+x.qty,price:+x.price,cost:+x.cost}));loaded=true}
+function norm(j){S.items=j.items.map(i=>({...i,id:String(i.id),date:fd(i.date),qty:+i.qty,left:+i.left,cost:+i.cost,price:+i.price}));
+S.sales=j.sales.map(x=>({...x,id:String(x.id),itemId:String(x.itemId),date:fd(x.date),qty:+x.qty,price:+x.price,cost:+x.cost}));loaded=true}
 async function call(body){
 const r=body?await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify(body)}):await fetch(SCRIPT_URL);
 const j=await r.json();if(j.error)throw new Error(j.error);norm(j)}
@@ -147,30 +148,28 @@ return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><
 <div class="kpi"><small>Sold this week</small><div class="num">${money(w.rev)}</div><small>Profit ${money(w.profit)}</small></div>
 <div class="kpi"><small>Sold this month</small><div class="num">${money(m.rev)}</div><small>Profit ${money(m.profit)}</small></div></div>
 <h2>Latest sales</h2>`+(recent.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th class="r">Qty</th><th class="r">Total</th><th class="r">Profit</th></tr>${recent.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${money(x.qty*x.price)}</td><td class="r">${pc(x.qty*(x.price-x.cost))}</td></tr>`).join('')}</table></div>`:
-'<div class="box empty">No sales yet. Record a purchase on the Buy tab, then sell it from the Stock tab.</div>')}
+'<div class="box empty">No sales yet. Record stock on the Received tab, then sell it from the Sales tab.</div>')}
 
 function stockView(){const st=stock().sort((a,b)=>a.name.localeCompare(b.name));
-if(!st.length)return '<div class="box empty">Nothing in store. Add what you bought on the Buy tab.</div>';
+if(!st.length)return '<div class="box empty">Nothing in store. Add received stock on the Received tab.</div>';
 return `<h2 style="margin-top:0">Current stock</h2><div class="scroll"><table><tr><th>Item</th><th>Category</th><th class="r">Left</th><th class="r">Cost each</th><th class="r">Price each</th><th class="r">Value at cost</th><th class="r">Value at price</th><th></th></tr>
 ${st.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.category||'-')}</td><td class="r">${i.left}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.price)}</td><td class="r">${money(i.left*i.cost)}</td><td class="r">${money(i.left*i.price)}</td><td class="r"><button class="g" data-act="sell" data-id="${esc(i.id)}">${selling===i.id?'Close':'Sell'}</button></td></tr>
 ${selling===i.id?`<tr class="sellrow"><td colspan="8"><div class="form"><div><label>Quantity (max ${i.left})</label><input id="sq" type="number" min="1" max="${i.left}" value="1"></div><div><label>Selling price each (KES)</label><input id="sp" type="number" min="0" value="${i.price}"></div><div><label>Date</label><input id="sd" type="date" value="${todayS()}"></div><button class="b" data-act="dosell" data-id="${esc(i.id)}" ${busy?'disabled':''}>Record sale</button></div></td></tr>`:''}`).join('')}</table></div>`}
 
-function buyView(){const cats=[...new Set(['Beds','Tables','Shelves','Bicycles','Carpets','Radios',...S.items.map(i=>i.category).filter(Boolean)])];
-return `<h2 style="margin-top:0">Record a purchase</h2><div class="box"><div class="form">
+function recvForm(){const cats=[...new Set(['Beds','Tables','Shelves','Bicycles','Carpets','Radios',...S.items.map(i=>i.category).filter(Boolean)])];
+return `<h2 style="margin-top:0">Record stock received</h2><div class="box"><div class="form">
 <div><label>Item</label><input id="bn" placeholder="e.g. 5x6 wooden bed"></div>
 <div><label>Category</label><input id="bc" list="cats" placeholder="Pick or type a category"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
 <div><label>Quantity</label><input id="bq" type="number" min="1" value="1"></div>
 <div><label>Cost each (KES)</label><input id="bk" type="number" min="0"></div>
 <div><label>Planned selling price each</label><input id="bp" type="number" min="0"></div>
-<div><label>Bought from (optional)</label><input id="bf"></div>
-<div><label>Date</label><input id="bd" type="date" value="${todayS()}"></div>
-<button class="b" data-act="buy" ${busy?'disabled':''}>Add to stock</button></div><p class="bad" id="bmsg" style="margin:8px 0 0"></p></div>
-<h2>Purchase history</h2>`+(S.items.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th>From</th><th class="r">Qty</th><th class="r">Cost each</th><th class="r">Total paid</th><th class="r">Left</th><th></th></tr>
-${S.items.slice().sort(byNew).map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.name)}</td><td>${esc(i.from||'-')}</td><td class="r">${i.qty}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.qty*i.cost)}</td><td class="r">${i.left}</td><td class="r"><button class="g" data-act="del" data-id="${esc(i.id)}">${confirmDel===i.id?'Remove? Tap again':'Remove'}</button></td></tr>`).join('')}</table></div>`:'<div class="box empty">No purchases recorded yet.</div>')}
+<div><label>Received from (client)</label><input id="bf"></div>
+<div><label>Date received</label><input id="bd" type="date" value="${todayS()}"></div>
+<button class="b" data-act="buy" ${busy?'disabled':''}>Add to stock</button></div><p class="bad" id="bmsg" style="margin:8px 0 0"></p></div>`}
 
 let saleSel='';
 function saleForm(){const st=stock().sort((a,b)=>a.name.localeCompare(b.name));
-if(!st.length)return '<div class="box empty">No stock to sell. Record what you bought on the Buy tab first.</div>';
+if(!st.length)return '<div class="box empty">No stock to sell. Add received stock on the Received tab first.</div>';
 const sel=st.find(i=>i.id===saleSel)||st[0];
 return `<div class="box"><div class="form">
 <div class="span2"><label>Item sold</label><select id="ss">${st.map(i=>`<option value="${esc(i.id)}" ${i.id===sel.id?'selected':''}>${esc(i.name)} (${i.left} left, ${esc(i.date)})</option>`).join('')}</select></div>
@@ -197,26 +196,26 @@ const days={};list.forEach(i=>(days[i.date]=days[i.date]||[]).push(i));
 const ks=Object.keys(days).sort().reverse();
 const tq=list.reduce((a,i)=>a+i.qty,0),tc=list.reduce((a,i)=>a+i.qty*i.cost,0),tp=list.reduce((a,i)=>a+i.qty*i.price,0);
 const nice=k=>parse(k).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-return `<h2 style="margin-top:0">Stock received</h2>
+return recvForm()+`<h2>Received stock history</h2>
 <div class="box"><div class="form"><div><label>From date</label><input id="rf" type="date" value="${esc(rf)}"></div><div><label>To date</label><input id="rt" type="date" value="${esc(rt)}"></div></div></div>
 <div class="grid" style="margin-top:12px"><div class="kpi"><small>Items received</small><div class="num">${tq}</div><small>on ${ks.length} day${ks.length===1?'':'s'}</small></div>
 <div class="kpi tag"><small>Value received, at cost</small><div class="num">${money(tc)}</div></div>
 <div class="kpi"><small>Value at planned prices</small><div class="num">${money(tp)}</div></div></div>`+
 (ks.length?ks.map(k=>{const r=days[k],dq=r.reduce((a,i)=>a+i.qty,0),dc=r.reduce((a,i)=>a+i.qty*i.cost,0);
-return `<h2>${esc(nice(k))} <span class="mute" style="font-weight:400;font-size:14px">${dq} item${dq===1?'':'s'}, ${money(dc)}</span></h2><div class="scroll"><table><tr><th>Item</th><th>Category</th><th>Received from</th><th class="r">Qty</th><th class="r">Cost each</th><th class="r">Value at cost</th><th class="r">Value at price</th></tr>
-${r.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.category||'-')}</td><td>${esc(i.from||'-')}</td><td class="r">${i.qty}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.qty*i.cost)}</td><td class="r">${money(i.qty*i.price)}</td></tr>`).join('')}</table></div>`}).join(''):
-'<div class="box empty" style="margin-top:12px">Nothing received in this period. Record stock on the Buy tab.</div>')}
+return `<h2>${esc(nice(k))} <span class="mute" style="font-weight:400;font-size:14px">${dq} item${dq===1?'':'s'}, ${money(dc)}</span></h2><div class="scroll"><table><tr><th>Item</th><th>Category</th><th>Received from</th><th class="r">Qty</th><th class="r">Cost each</th><th class="r">Value at cost</th><th class="r">Value at price</th><th></th></tr>
+${r.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.category||'-')}</td><td>${esc(i.from||'-')}</td><td class="r">${i.qty}</td><td class="r">${money(i.cost)}</td><td class="r">${money(i.qty*i.cost)}</td><td class="r">${money(i.qty*i.price)}</td><td class="r"><button class="g" data-act="del" data-id="${esc(i.id)}">${confirmDel===i.id?'Remove? Tap again':'Remove'}</button></td></tr>`).join('')}</table></div>`}).join(''):
+'<div class="box empty" style="margin-top:12px">Nothing received in this period.</div>')}
 
 function decorate(){document.querySelectorAll('#app table').forEach(t=>{
 const rows=[...t.querySelectorAll('tr')],head=rows[0]?[...rows[0].children].map(c=>c.textContent.trim()):[];
 rows.forEach(r=>{if(r.querySelector('th')){r.classList.add('hd');return}
 const c=[...r.children];if(c.length===head.length)c.forEach((td,i)=>td.dataset.label=head[i])})})}
-const tabs=[['home','Overview'],['stock','Stock'],['buy','Buy'],['recv','Received'],['sales','Sales'],['report','Reports']];
+const tabs=[['home','Overview'],['stock','Stock'],['recv','Received'],['sales','Sales'],['report','Reports']];
 function render(){
 $('#status').textContent=msg;$('#nav').innerHTML=SCRIPT_URL.startsWith('http')?tabs.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-current="${tab===k}">${n}</button>`).join(''):'';
 if(!SCRIPT_URL.startsWith('http')){$('#app').innerHTML='<div class="box setup"><h2 style="margin-top:0">One setup step left</h2><p>Open <code>index.html</code>, find <code>SCRIPT_URL</code> near the top of the script and paste your Google Apps Script web app URL there.</p></div>';return}
 if(!loaded){$('#app').innerHTML='<div class="box empty">'+(busy?'Loading from your Google Sheet…':'Could not load data. '+esc(msg)+'<br><br><button class="g" data-act="refresh">Try again</button>')+'</div>';return}
-$('#app').innerHTML={home,stock:stockView,buy:buyView,recv:recvView,sales:salesView,report:reportView}[tab]();decorate()}
+$('#app').innerHTML={home,stock:stockView,recv:recvView,sales:salesView,report:reportView}[tab]();decorate()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
 if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
