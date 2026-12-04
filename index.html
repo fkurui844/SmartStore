@@ -105,6 +105,12 @@ input,select,button{touch-action:manipulation}
 .kpi.rec{background:var(--rec);color:var(--recink);border-color:transparent}
 .rec small,.rec label,.rec .mute{color:inherit;opacity:.8}
 .rec .li{border-top-color:rgba(0,0,0,.15);border-top-color:color-mix(in srgb,currentColor 22%,transparent)}
+
+:root{--pro:#FBE2D3;--proink:#58260F}
+@media (prefers-color-scheme:dark){:root{--pro:#3D2518;--proink:#F8DCCB}}
+.kpi.pro{background:var(--pro);color:var(--proink);border-color:transparent}
+.pro small,.pro label,.pro .mute{color:inherit;opacity:.8}
+.pro .li{border-top-color:rgba(0,0,0,.15);border-top-color:color-mix(in srgb,currentColor 22%,transparent)}
 </style></head><body>
 <header><div class="wrap"><div class="bar"><h1>Store Ledger</h1><div class="status"><span id="status"></span><button class="g" data-act="refresh">Refresh</button></div></div>
 <nav id="nav"></nav></div></header>
@@ -144,6 +150,17 @@ const pc=n=>'<span class="'+(n>=0?'good':'bad')+'">'+money(n)+'</span>';
 const byNew=(a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id);
 
 /* ---- views ---- */
+let pOpen=false,pF='month',pFrom='',pTo='';
+function stayDays(x){const it=S.items.find(i=>i.id===x.itemId);if(!it)return null;const d=Math.round((parse(x.date)-parse(it.date))/864e5);return isNaN(d)?null:Math.max(0,d)}
+const dayTxt=d=>d===null?'time in store unknown':d===0?'sold the same day':d===1?'1 day in store':d+' days in store';
+function profitCard(){const t=todayS(),[a,b]=pF==='today'?[t,t]:pF==='week'?[weekStart(),t]:pF==='month'?[monthStart(),t]:[pFrom||'0000-00-00',pTo||'9999-12-31'];
+const r=S.sales.filter(x=>x.date>=a&&x.date<=b).sort(byNew);
+const pr=r.reduce((s,x)=>s+x.qty*(x.price-x.cost),0),n=r.reduce((s,x)=>s+x.qty,0);
+const w=r.filter(x=>stayDays(x)!==null),wq=w.reduce((s,x)=>s+x.qty,0),avg=wq?Math.round(w.reduce((s,x)=>s+x.qty*stayDays(x),0)/wq):null;
+const names={today:'today',week:'this week',month:'this month',custom:'selected dates'};
+const seg=[['today','Today'],['week','This week'],['month','This month'],['custom','Custom']].map(([k,l])=>`<button data-act="pf" data-f="${k}" aria-pressed="${pF===k}">${l}</button>`).join('');
+return `<div class="kpi exp pro${pOpen?' open':''}"><button class="xb" data-act="pl" aria-expanded="${pOpen}"><small>Profit analysis, ${names[pF]} <span class="chev">&#9662;</span></small><span class="num">${money(pr)}</span><small>${n} item${n===1?'':'s'} sold${avg===null?'':', on average '+avg+' day'+(avg===1?'':'s')+' in store'}. ${pOpen?'Tap to close':'Tap to filter'}</small></button>`+
+(pOpen?`<div class="lst"><div class="seg w">${seg}</div>${pF==='custom'?`<div class="form" style="margin-top:10px"><div><label>From date</label><input id="pfrom" type="date" value="${esc(pFrom)}"></div><div><label>To date</label><input id="pto" type="date" value="${esc(pTo)}"></div></div>`:''}<div style="margin-top:10px">${r.length?r.map(x=>`<div class="li"><span>${esc(x.name)}<small>${money(x.price)} sold &minus; ${money(x.cost)} bought = ${money(x.price-x.cost)} each &times; ${x.qty}</small><small>Sold ${esc(x.date)}, ${dayTxt(stayDays(x))}</small></span><b>${money(x.qty*(x.price-x.cost))}</b></div>`).join(''):'<div class="li mute">No sales in this period.</div>'}</div></div>`:'')+'</div>'}
 let cOpen=false,cF='today',cFrom='',cTo='';
 function recvCard(){const t=todayS(),[a,b]=cF==='today'?[t,t]:cF==='week'?[weekStart(),t]:cF==='month'?[monthStart(),t]:[cFrom||'0000-00-00',cTo||'9999-12-31'];
 const r=S.items.filter(x=>x.date>=a&&x.date<=b).sort(byNew);
@@ -167,7 +184,8 @@ const recent=S.sales.slice().sort(byNew).slice(0,6);
 return `<div class="grid"><div class="kpi tag"><small>In store, at cost</small><div class="num">${money(cost)}</div><small>${units} item${units===1?'':'s'} in ${st.length} lot${st.length===1?'':'s'}</small></div>
 <div class="kpi exp pot${openPot?' open':''}"><button class="xb" data-act="pot" aria-expanded="${openPot}"><small>In store, at selling prices <span class="chev">&#9662;</span></small><span class="num">${money(pot)}</span><small>Expected profit ${money(pot-cost)}. ${openPot?'Tap to hide items':'Tap to see items'}</small></button>${openPot?(st.length?'<div class="lst">'+st.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="li"><span>${esc(i.name)}<small>${i.left} &times; ${money(i.price)}${i.category?', '+esc(i.category):''}</small></span><b>${money(i.left*i.price)}</b></div>`).join('')+'</div>':'<div class="lst mute">Nothing in store.</div>'):''}</div>
 ${recvCard()}
-${salesCard()}</div>
+${salesCard()}
+${profitCard()}</div>
 <h2>Latest sales</h2>`+(recent.length?`<div class="scroll"><table><tr><th>Date</th><th>Item</th><th class="r">Qty</th><th class="r">Total</th><th class="r">Profit</th></tr>${recent.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${money(x.qty*x.price)}</td><td class="r">${pc(x.qty*(x.price-x.cost))}</td></tr>`).join('')}</table></div>`:
 '<div class="box empty">No sales yet. Record stock on the Received tab, then sell it from the Sales tab.</div>')}
 
@@ -234,6 +252,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
 if(a==='tab'){tab=b.dataset.t;selling=null;confirmDel=null;render()}
 else if(a==='pot'){openPot=!openPot;render()}
 else if(a==='sl'){sOpen=!sOpen;render()}
+else if(a==='pl'){pOpen=!pOpen;render()}
+else if(a==='pf'){pF=b.dataset.f;render()}
 else if(a==='rl'){cOpen=!cOpen;render()}
 else if(a==='rf2'){cF=b.dataset.f;render()}
 else if(a==='sf'){sF=b.dataset.f;render()}
@@ -250,6 +270,6 @@ else if(a==='dosell'){const i=S.items.find(x=>x.id===id),q=+$('#sq').value,p=+$(
 if(!i||!(q>=1)||q>i.left||!(p>=0))return;
 if(await run({a:'sell',itemId:id,qty:q,price:p,date:$('#sd').value||todayS(),saleId:uid()})){selling=null;render()}}
 else if(a==='del'){if(confirmDel!==id){confirmDel=id;render();return}confirmDel=null;await run({a:'del',id})}});
-document.addEventListener('change',e=>{if(e.target.id==='rf'){rf=e.target.value;render()}else if(e.target.id==='rt'){rt=e.target.value;render()}else if(e.target.id==='ss'){saleSel=e.target.value;render()}else if(e.target.id==='cfrom'){cFrom=e.target.value;render()}else if(e.target.id==='cto'){cTo=e.target.value;render()}else if(e.target.id==='sfrom'){sFrom=e.target.value;render()}else if(e.target.id==='sto'){sTo=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='rf'){rf=e.target.value;render()}else if(e.target.id==='rt'){rt=e.target.value;render()}else if(e.target.id==='ss'){saleSel=e.target.value;render()}else if(e.target.id==='pfrom'){pFrom=e.target.value;render()}else if(e.target.id==='pto'){pTo=e.target.value;render()}else if(e.target.id==='cfrom'){cFrom=e.target.value;render()}else if(e.target.id==='cto'){cTo=e.target.value;render()}else if(e.target.id==='sfrom'){sFrom=e.target.value;render()}else if(e.target.id==='sto'){sTo=e.target.value;render()}});
 render();if(SCRIPT_URL.startsWith('http'))refresh();
 </script></body></html>
